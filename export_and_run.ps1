@@ -1,5 +1,5 @@
 # Exports the project with AOT and runs the repros headless, without and with the workarounds.
-# Usage: .\export_and_run.ps1 -GodotExe "C:\Path\To\Godot_v4.8-beta3_mono_win64.exe" [-SkipExport]
+# Usage: .\export_and_run.ps1 -GodotExe "C:\Path\To\Godot_v4.8-stable_mono_win64.exe" [-SkipExport]
 param(
     [Parameter(Mandatory = $true)][string]$GodotExe,
     [switch]$SkipExport,

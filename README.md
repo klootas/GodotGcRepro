@@ -2,11 +2,11 @@
 
 A Godot (.NET) project with repros of Godot's C# bindings failing when the .NET GC runs at the wrong moment, and the evidence for one we found in a game but can't reproduce reliably yet. Only bugs that still exist are here:
 
-1. **"Handle is not initialized" with `CacheMode.Reuse`:** fails within seconds under GC stress. **Still open in Godot 4.8 beta 3.** Related issues: [godotengine/godot#112067](https://github.com/godotengine/godot/issues/112067) and [godotengine/godot#83762](https://github.com/godotengine/godot/issues/83762)
-2. **"Handle is not initialized" for a cached dependency with `CacheMode.Ignore`:** the scene is loaded fresh, but a texture it uses comes from the cache, and C# reads it from the sprite. Fails within seconds under GC stress, thousands of times per run. **Still open in Godot 4.8 beta 3.** This is the case in [godotengine/godot#112067](https://github.com/godotengine/godot/issues/112067).
-3. **Disposing a `StringName` (or `NodePath`, Godot collections) passes Godot an unpinned pointer into the C# object:** crashed a game three times, on the same instruction, in runs with GC stress. **Still in Godot's source on `master`.** No reliable repro yet. Reported as [godotengine/godot#125385](https://github.com/godotengine/godot/issues/125385), which was closed unread because it was written with AI; it needs a report written by a person.
+1. **"Handle is not initialized" with `CacheMode.Reuse`:** fails within seconds under GC stress. **Still open in Godot 4.8 (stable).** Related issues: [godotengine/godot#112067](https://github.com/godotengine/godot/issues/112067) and [godotengine/godot#83762](https://github.com/godotengine/godot/issues/83762)
+2. **"Handle is not initialized" for a cached dependency with `CacheMode.Ignore`:** the scene is loaded fresh, but a texture it uses comes from the cache, and C# reads it from the sprite. Fails within seconds under GC stress, thousands of times per run. **Still open in Godot 4.8 (stable).** This is the case in [godotengine/godot#112067](https://github.com/godotengine/godot/issues/112067).
+3. **Disposing a `StringName` (or `NodePath`, Godot collections) passes Godot an unpinned pointer into the C# object:** crashed a game three times, on the same instruction, in runs with GC stress. **Still in Godot 4.8 (stable) and on `master`.** No reliable repro yet. Reported as [godotengine/godot#125385](https://github.com/godotengine/godot/issues/125385), which was closed unread because it was written with AI; it needs a report written by a person.
 
-The project targets Godot 4.8 beta 3. An earlier repro, a `PackedScene` freed during `Instantiate()`, was fixed in 4.8 beta 2 by [godotengine/godot#124714](https://github.com/godotengine/godot/pull/124714) and has been removed; it's in commit [`697db0a`](https://github.com/klootas/GodotGcRepro/tree/697db0a) (and for Godot 4.7.2 in [`9aecc58`](https://github.com/klootas/GodotGcRepro/tree/9aecc58)).
+The project targets Godot 4.8 (stable). An earlier repro, a `PackedScene` freed during `Instantiate()`, was fixed in 4.8 beta 2 by [godotengine/godot#124714](https://github.com/godotengine/godot/pull/124714) and has been removed; it's in commit [`697db0a`](https://github.com/klootas/GodotGcRepro/tree/697db0a) (and for Godot 4.7.2 in [`9aecc58`](https://github.com/klootas/GodotGcRepro/tree/9aecc58)).
 
 Run the repros with the buttons, or from the command line: `GodotGcRepro.exe --headless -- --repro=<name>`, optionally with `--seconds=N` (20 by default). Exit code 0 means no error was logged, 1 that one was. Run from the editor, the errors show in the Debugger tab but aren't counted: Godot sends C# exceptions straight to the debugger when it's active (`ExceptionUtils.LogException`), past every logger.
 
@@ -43,7 +43,7 @@ It loads `ReusedScene.tscn` (a single button) 50 times per frame for 20 seconds,
 
 ## Running it
 
-Export with the "Windows Desktop" preset (AOT, which needs the .NET export templates and the Visual Studio C++ build tools; it fails in a regular JIT export too, without `PublishAot`), or run `.\export_and_run.ps1 -GodotExe "<path to Godot_v4.8-beta3_mono_win64.exe>"`, which exports and runs both variants headless. Then:
+Export with the "Windows Desktop" preset (AOT, which needs the .NET export templates and the Visual Studio C++ build tools; it fails in a regular JIT export too, without `PublishAot`), or run `.\export_and_run.ps1 -GodotExe "<path to Godot_v4.8-stable_mono_win64.exe>"`, which exports and runs both variants headless. Then:
 
 - `GodotGcRepro.exe --headless -- --repro=reuse`: logs "Handle is not initialized" and then usually aborts (exit code `-1073740286`), or exits with code 1 if it survives to the end. Occasionally it hangs instead and never exits (a normal run takes 20 seconds).
 - `GodotGcRepro.exe --headless -- --repro=reuse-keepalive`: keeps a reference to the loaded scene. About 90,000 loads, no errors, exit code 0.
@@ -53,6 +53,8 @@ In our runs on Godot 4.7.2: 10 out of 10 failed without the workaround (4 logged
 On Godot 4.8 beta 2, with the fix for the `Instantiate()` bug (see the top of this file), it still fails: 6 out of 6 runs logged 44 to 119 "Handle is not initialized" errors each, and 3 of them didn't survive (2 aborted with `-1073740286`, 1 crashed with an access violation, `-1073741819`). With the workaround, 111,950 loads ran with no errors. So keeping the instance alive during native calls doesn't cover this race. Two runs on Nov 17, 2026 (4.8 beta 2, AOT, .NET 10): `reuse` logged the error in `ResourceLoader.Load` both times, aborting once (exit code `-1073740791`) and exiting with 1 once, and `reuse-keepalive` ran 134,750 and 138,100 loads with no errors.
 
 On Godot 4.8 beta 3 (AOT, .NET 10, Nov 17, 2026) it still fails: 4 out of 4 runs logged 35 to 244 "Handle is not initialized" errors each, in `ResourceLoader.Load`, and 2 of them aborted (`-1073740286`). With the workaround, 99,050 loads ran with no errors.
+
+On Godot 4.8 stable (AOT, .NET 10, Dec 11, 2026) it still fails: the run logged 43 "Handle is not initialized" errors in `ResourceLoader.Load` and aborted (`-1073740286`). With the workaround, 90,850 loads ran with no errors.
 
 ## The workaround
 
@@ -94,6 +96,8 @@ So `CacheMode.Ignore` (or `IgnoreDeep` for the scene only) is no way around repr
 - `--repro=dependency-keepalive`: keeps the texture's wrapper in a field. No errors, exit code 0.
 
 On Godot 4.8 beta 3 (AOT, .NET 10, Nov 17, 2026): 4 out of 4 runs logged 1,975 to 3,572 "Handle is not initialized" errors each, in `ResourceLoader.Load` and `PackedScene.Instantiate`. With the workaround, 107,400 loads ran with no errors.
+
+On Godot 4.8 stable (AOT, .NET 10, Dec 11, 2026) it still fails: 5,177 "Handle is not initialized" errors in 42,300 loads, in `PackedScene.Instantiate`. With the workaround, 95,550 loads ran with no errors.
 
 ## The workaround
 
